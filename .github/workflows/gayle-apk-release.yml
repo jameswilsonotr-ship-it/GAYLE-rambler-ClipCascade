@@ -16,9 +16,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - name: Accept Android SDK Licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-      - name: Materialize gradle.properties from CI template
-        run: cp ClipCascade_Mobile/src/android/gradle.properties.ci ClipCascade_Mobile/src/android/gradle.properties
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Materialize gradle.properties from CI template (debug-safe)
+        run: |
+          grep -v '^MYAPP_UPLOAD_' ClipCascade_Mobile/src/android/gradle.properties.ci > ClipCascade_Mobile/src/android/gradle.properties
       - name: Install JS Dependencies
         working-directory: ClipCascade_Mobile/src
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
