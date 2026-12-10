@@ -1,0 +1,39 @@
+name: GAYLE Raw Artifact Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Accept Android SDK Licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Install JS Dependencies
+        working-directory: ClipCascade_Mobile/src
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+      - name: Build React Native Android Debug APK
+        working-directory: ClipCascade_Mobile/src/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Publish Raw APK Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find ClipCascade_Mobile/src/android -path "*/outputs/apk/*" -name "*.apk" | head -n 1)
+          echo "Found APK: $APK"
+          test -n "$APK"
+          cp "$APK" GAYLE-rambler-ClipCascade-latest.apk
+          gh release delete v1.0.0-gayle-baseline -y || true
+          gh release create v1.0.0-gayle-baseline GAYLE-rambler-ClipCascade-latest.apk \
+            --title "GAYLE ClipCascade Baseline APK" \
+            --notes "Direct raw React Native Android APK auto-built by GAYLE Fleet CI."
