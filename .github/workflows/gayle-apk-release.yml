@@ -16,7 +16,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - name: Accept Android SDK Licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Materialize gradle.properties from CI template
+        run: cp ClipCascade_Mobile/src/android/gradle.properties.ci ClipCascade_Mobile/src/android/gradle.properties
       - name: Install JS Dependencies
         working-directory: ClipCascade_Mobile/src
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
@@ -29,11 +31,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK=$(find ClipCascade_Mobile/src/android -path "*/outputs/apk/*" -name "*.apk" | head -n 1)
+          APK=$(find ClipCascade_Mobile/src/android -path "*/outputs/apk/*" -name "*.apk" ! -name "*-androidTest.apk" | head -n 1)
           echo "Found APK: $APK"
           test -n "$APK"
           cp "$APK" GAYLE-rambler-ClipCascade-latest.apk
-          gh release delete v1.0.0-gayle-baseline -y || true
-          gh release create v1.0.0-gayle-baseline GAYLE-rambler-ClipCascade-latest.apk \
-            --title "GAYLE ClipCascade Baseline APK" \
-            --notes "Direct raw React Native Android APK auto-built by GAYLE Fleet CI."
+          TAG="v1.0.0-gayle-baseline"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" GAYLE-rambler-ClipCascade-latest.apk --clobber
+          else
+            gh release create "$TAG" GAYLE-rambler-ClipCascade-latest.apk               --title "GAYLE ClipCascade Baseline APK"               --notes "Direct raw React Native Android APK auto-built by GAYLE Fleet CI."
+          fi
